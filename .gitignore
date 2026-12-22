@@ -1,33 +1,119 @@
-HELP.md
+# ==========================================
+# Java Compiled Files
+# ==========================================
+*.class
+*.jar
+*.war
+*.ear
+*.nar
+hs_err_pid*
+
+# ==========================================
+# Maven
+# ==========================================
 target/
-.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+dependency-reduced-pom.xml
+buildNumber.properties
+.mvn/timing.properties
 
-### STS ###
-.apt_generated
-.classpath
-.factorypath
-.project
-.settings
-.springBeans
-.sts4-cache
+# ==========================================
+# Spring Boot
+# ==========================================
+spring-boot-devtools.properties
 
-### IntelliJ IDEA ###
-.idea
-*.iws
+# ==========================================
+# Environment Variables and Secrets
+# ==========================================
+.env
+.env.*
+!.env.example
+application-local.properties
+application-secret.properties
+application-dev-local.properties
+
+# ==========================================
+# IDE Files
+# ==========================================
+
+# IntelliJ IDEA
+.idea/
 *.iml
 *.ipr
+*.iws
+out/
 
-### NetBeans ###
+# Visual Studio Code
+.vscode/
+
+# Eclipse
+.classpath
+.project
+.settings/
+.metadata/
+
+# NetBeans
 /nbproject/private/
+/build/
 /nbbuild/
 /dist/
 /nbdist/
-/.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
 
-### VS Code ###
-.vscode/
+# ==========================================
+# Operating System Files
+# ==========================================
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# Linux
+*~
+.nfs*
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# ==========================================
+# Logs and Temporary Files
+# ==========================================
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+*.bak
+
+# ==========================================
+# Test and Coverage Reports
+# ==========================================
+coverage/
+.coverage
+htmlcov/
+surefire-reports/
+failsafe-reports/
+
+# ==========================================
+# Database Files and Backups
+# ==========================================
+*.sql.backup
+*.dump
+*.sqlite
+*.sqlite3
+
+# ==========================================
+# Gradle (If Used)
+# ==========================================
+.gradle/
+build/
+
+# ==========================================
+# Generated Documentation
+# ==========================================
+/site/
