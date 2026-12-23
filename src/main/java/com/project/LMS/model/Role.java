@@ -1,6 +1,7 @@
 package com.project.LMS.model;
 
 public enum Role {
-    USER,
-    ADMIN
+    ADMIN,
+    TEACHER,
+    STUDENT
 }

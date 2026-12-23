@@ -1,135 +1,112 @@
 package com.project.LMS.services;
 
-import com.project.LMS.dto.AuthResponse;
-import com.project.LMS.dto.LoginRequest;
-import com.project.LMS.dto.RefreshTokenRequest;
-import com.project.LMS.dto.SignupRequest;
-import com.project.LMS.dto.UserResponse;
-import com.project.LMS.model.RefreshToken;
 import com.project.LMS.model.Role;
 import com.project.LMS.model.User;
-import com.project.LMS.repository.RefreshTokenRepository;
 import com.project.LMS.repository.UserRepository;
-import com.project.LMS.security.JwtService;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import com.project.LMS.security.JwtUtil;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 
 @Service
 public class AuthService {
 
-    private final UserRepository userRepository;
-    private final RefreshTokenRepository refreshTokenRepository;
-    private final PasswordEncoder passwordEncoder;
-    private final JwtService jwtService;
-    private final AuthenticationManager authenticationManager;
+    @Autowired
+    private UserRepository userRepository;
 
-    public AuthService(
-            UserRepository userRepository,
-            RefreshTokenRepository refreshTokenRepository,
-            PasswordEncoder passwordEncoder,
-            JwtService jwtService,
-            AuthenticationManager authenticationManager
-    ) {
-        this.userRepository = userRepository;
-        this.refreshTokenRepository = refreshTokenRepository;
-        this.passwordEncoder = passwordEncoder;
-        this.jwtService = jwtService;
-        this.authenticationManager = authenticationManager;
-    }
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
-    @Transactional
-    public AuthResponse signup(SignupRequest request) {
-        String email = request.getEmail().trim().toLowerCase();
-        if (userRepository.existsByEmail(email)) {
-            throw new IllegalArgumentException("Email already exists");
-        }
+    @Autowired
+    private JwtUtil jwtUtil;
 
-        User user = new User();
-        user.setFullName(request.getFullName().trim());
-        user.setEmail(email);
-        user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setRole(Role.USER);
-
-        User savedUser = userRepository.save(user);
-        return issueTokens(savedUser);
-    }
-
-    @Transactional
-    public AuthResponse login(LoginRequest request) {
-        String email = request.getEmail().trim().toLowerCase();
-        try {
-            authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(email, request.getPassword())
-            );
-        } catch (BadCredentialsException e) {
-            throw new BadCredentialsException("Invalid email or password");
-        }
-
+    public Map<String, Object> login(String email, String password) {
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
+                .orElseThrow(() -> new RuntimeException("Invalid email or password"));
 
-        return issueTokens(user);
-    }
-
-    @Transactional
-    public AuthResponse refresh(RefreshTokenRequest request) {
-        String token = request.getRefreshToken();
-        if (!jwtService.isRefreshTokenValid(token)) {
-            throw new BadCredentialsException("Invalid or expired refresh token");
+        if (!passwordEncoder.matches(password, user.getPassword())) {
+            throw new RuntimeException("Invalid email or password");
         }
 
-        RefreshToken storedToken = refreshTokenRepository.findByToken(token)
-                .orElseThrow(() -> new BadCredentialsException("Refresh token not found"));
+        return buildTokenResponse(user);
+    }
 
-        if (storedToken.isRevoked() || storedToken.getExpiryDate().isBefore(Instant.now())) {
-            throw new BadCredentialsException("Refresh token is revoked or expired");
+    public Map<String, Object> refresh(String refreshToken) {
+        if (!jwtUtil.isTokenValid(refreshToken, "refresh")) {
+            throw new RuntimeException("Invalid or expired refresh token");
         }
 
-        // Rotate refresh token: revoke the used one and issue a fresh pair
-        storedToken.setRevoked(true);
-        refreshTokenRepository.save(storedToken);
-
-        return issueTokens(storedToken.getUser());
-    }
-
-    @Transactional
-    public void logout(RefreshTokenRequest request) {
-        refreshTokenRepository.findByToken(request.getRefreshToken())
-                .ifPresent(token -> {
-                    token.setRevoked(true);
-                    refreshTokenRepository.save(token);
-                });
-    }
-
-    public UserResponse getCurrentUser(String email) {
+        String email = jwtUtil.extractEmail(refreshToken);
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
-        return UserResponse.from(user);
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        return buildTokenResponse(user);
     }
 
-    private AuthResponse issueTokens(User user) {
-        String accessToken = jwtService.generateAccessToken(user);
-        String refreshTokenValue = jwtService.generateRefreshToken(user);
+    public User createCredential(User user, Role role) {
+        if (userRepository.existsByEmail(user.getEmail())) {
+            throw new RuntimeException("Email already exists");
+        }
 
-        RefreshToken refreshToken = new RefreshToken();
-        refreshToken.setToken(refreshTokenValue);
-        refreshToken.setUser(user);
-        refreshToken.setExpiryDate(Instant.now().plusMillis(jwtService.getRefreshExpirationMs()));
-        refreshToken.setRevoked(false);
-        refreshTokenRepository.save(refreshToken);
+        user.setPassword(passwordEncoder.encode(user.getPassword()));
+        user.setRole(role != null ? role : Role.STUDENT);
+        return userRepository.save(user);
+    }
 
-        return new AuthResponse(
-                accessToken,
-                refreshTokenValue,
-                "Bearer",
-                jwtService.getAccessExpirationSeconds(),
-                UserResponse.from(user)
+    public List<User> getAllUsers() {
+        return userRepository.findAll();
+    }
+
+    public User getUserById(Long id) {
+        return userRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("User not found with id: " + id));
+    }
+
+    public User updateUser(Long id, User updated) {
+        User existing = getUserById(id);
+
+        if (updated.getFullName() != null && !updated.getFullName().isBlank()) {
+            existing.setFullName(updated.getFullName());
+        }
+        if (updated.getEmail() != null && !updated.getEmail().isBlank()) {
+            if (!existing.getEmail().equals(updated.getEmail()) && userRepository.existsByEmail(updated.getEmail())) {
+                throw new RuntimeException("Email already exists");
+            }
+            existing.setEmail(updated.getEmail());
+        }
+        if (updated.getPassword() != null && !updated.getPassword().isBlank()) {
+            existing.setPassword(passwordEncoder.encode(updated.getPassword()));
+        }
+        if (updated.getRole() != null) {
+            existing.setRole(updated.getRole());
+        }
+
+        return userRepository.save(existing);
+    }
+
+    public void deleteUser(Long id) {
+        User existing = getUserById(id);
+        userRepository.delete(existing);
+    }
+
+    public void logout(String accessToken, String refreshToken) {
+        jwtUtil.blacklistToken(accessToken);
+        jwtUtil.blacklistToken(refreshToken);
+    }
+
+    private Map<String, Object> buildTokenResponse(User user) {
+        String accessToken = jwtUtil.generateAccessToken(user.getEmail(), user.getRole().name());
+        String refreshToken = jwtUtil.generateRefreshToken(user.getEmail());
+
+        return Map.of(
+                "accessToken", accessToken,
+                "refreshToken", refreshToken,
+                "email", user.getEmail(),
+                "fullName", user.getFullName() != null ? user.getFullName() : "",
+                "role", user.getRole().name()
         );
     }
 }
