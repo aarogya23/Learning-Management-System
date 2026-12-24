@@ -1,178 +1,162 @@
 # Learning Management System (LMS)
 
-A backend-focused Learning Management System built using **Java Spring Boot** and **PostgreSQL**. The project focuses on implementing secure user management, authentication, and role-based access control.
+A Spring Boot REST API for a learning management system. It uses PostgreSQL for persistence, Spring Security for authentication and role-based access, and JWT access and refresh tokens.
 
-## 🚀 Project Overview
+## Stack
 
-The Learning Management System provides a secure backend structure for managing users and controlling access to system functionalities.
-
-A key feature is the Admin-controlled user registration system, where only authenticated administrators can create new user accounts.
-
-## 🛠️ Technologies Used
-
-- **Java** – Backend programming language
-- **Spring Boot** – Backend application framework
-- **Spring Security** – Authentication and authorization
-- **Spring Data JPA** – Database operations
-- **PostgreSQL** – Relational database
-- **BCrypt** – Password encryption
-- **Maven** – Dependency management
-- **Lombok** – Reducing boilerplate code
-- **Postman** – API testing
-
-## ✨ Features
-
-### 1. User Management
-- Create new user accounts.
-- Store user information in PostgreSQL.
-- Manage user roles.
-- Assign default `USER` role to newly created accounts.
-
-### 2. Admin-Only User Registration
-- Only authenticated administrators can create users.
-- Normal users cannot access the user creation endpoint.
-- Administrators can create accounts with appropriate roles.
-
-### 3. Authentication and Security
-- Spring Security integration.
-- Role-based access control.
-- BCrypt password encryption.
-- Protected API endpoints.
-
-## 👥 User Roles
-
-| Role | Permissions |
-|---|---|
-| ADMIN | Create and manage user accounts |
-| USER | Access permitted user functionalities |
-
-## 📂 Project Structure
-
-```text
-LMS/
-├── src/
-│   └── main/
-│       ├── java/com/project/LMS/
-│       │   ├── config/
-│       │   ├── controller/
-│       │   ├── model/
-│       │   ├── repository/
-│       │   ├── service/
-│       │   └── LMSApplication.java
-│       │
-│       └── resources/
-│           └── application.properties
-│
-├── pom.xml
-└── README.md
-```
-
-## ⚙️ Installation and Setup
-
-### Prerequisites
-
-- Java JDK 17 or later (matching your project configuration)
+- Java 17 and Spring Boot
+- Spring Data JPA and Hibernate
+- PostgreSQL 16
+- Spring Security and JWT
 - Maven
-- PostgreSQL
-- IntelliJ IDEA or another Java IDE
-- Postman
 
-### 1. Clone the Repository
+## Run with Docker Compose
+
+From the project directory, start the backend and database:
 
 ```bash
-git clone YOUR_REPOSITORY_URL
-cd LMS
+docker compose up --build -d
 ```
 
-### 2. Configure PostgreSQL
+Check service status and logs:
 
-Create a PostgreSQL database:
+```bash
+docker compose ps
+docker compose logs -f app
+docker compose logs -f database
+```
+
+Stop the services (the database volume is kept):
+
+```bash
+docker compose down
+```
+
+The API is available at `http://localhost:8084`. Compose connects the backend to PostgreSQL at `database:5432` on its internal network. PostgreSQL is published on host port `5433` because host port `5432` may already be in use.
+
+### PostgreSQL connection details
+
+For a database client running on your computer, use:
+
+| Setting | Value |
+|---|---|
+| Host | `localhost` |
+| Port | `5433` |
+| Database | `studentdb` |
+| Username | `postgres` |
+| Password | `123456789` |
+
+These are local development credentials from `compose.yaml`; change them before using this setup in a shared or production environment.
+
+To inspect rows from a terminal:
+
+```bash
+docker compose exec database psql -U postgres -d studentdb
+```
+
+At the `psql` prompt:
 
 ```sql
-CREATE DATABASE lms_db;
+\dt
+SELECT id, full_name, email, role, created_at FROM users;
 ```
 
-### 3. Configure Application Properties
+Exit with `\q`. Docker Desktop's **Volumes** view shows PostgreSQL's internal storage files, not readable table rows. Use `psql` or a PostgreSQL client to inspect data.
 
-Update `src/main/resources/application.properties`:
+## Authentication and user setup
 
-```properties
-spring.datasource.url=jdbc:postgresql://localhost:5432/lms_db
-spring.datasource.username=postgres
-spring.datasource.password=YOUR_DATABASE_PASSWORD
+On first startup, the application creates a default admin account if its email is not already in the database. The defaults are configured in `src/main/resources/application.properties`:
 
-spring.jpa.hibernate.ddl-auto=update
-spring.jpa.show-sql=true
+| Field | Default |
+|---|---|
+| Email | `admin@lms.com` |
+| Password | `admin123` |
 
-spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.PostgreSQLDialect
+Set `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and optionally `ADMIN_FULL_NAME` in the app environment to customize these values. Treat the defaults as development-only credentials.
+
+### Log in with Postman
+
+1. Create a `POST` request to `http://localhost:8084/api/auth/login`.
+2. Select **Body → raw → JSON** and send:
+
+```json
+{
+  "email": "admin@lms.com",
+  "password": "admin123"
+}
 ```
 
-Keep your database credentials private. Do not commit real passwords to GitHub.
+3. Copy `accessToken` from the response. For protected requests, select **Authorization → Bearer Token** in Postman and paste the token.
 
-### 4. Run the Application
+### Create a student
 
-Using Maven:
+Send `POST http://localhost:8084/api/admin/students` with the admin bearer token and this JSON body:
+
+```json
+{
+  "fullName": "John Doe",
+  "email": "john@example.com",
+  "password": "password123"
+}
+```
+
+### Create a teacher
+
+Send `POST http://localhost:8084/api/admin/teachers` with the same fields and an admin bearer token.
+
+### Create a user with a selected role
+
+Send `POST http://localhost:8084/api/admin/users` with an admin bearer token:
+
+```json
+{
+  "fullName": "Jane Doe",
+  "email": "jane@example.com",
+  "password": "password123",
+  "role": "TEACHER"
+}
+```
+
+Valid roles are `ADMIN`, `TEACHER`, and `STUDENT`. If the role is omitted, the account is created as `STUDENT`.
+
+## API endpoints
+
+| Method | Path | Access |
+|---|---|---|
+| `POST` | `/api/auth/login` | Public |
+| `POST` | `/api/auth/refresh` | Public; provide `refreshToken` in JSON |
+| `POST` | `/api/auth/logout` | Public; accepts bearer access token and optional `refreshToken` |
+| `GET` | `/api/auth/me` | Authenticated |
+| `POST` | `/api/admin/students` | Admin |
+| `POST` | `/api/admin/teachers` | Admin |
+| `POST` | `/api/admin/users` | Admin |
+| `GET` | `/api/admin/users` | Admin |
+| `GET` | `/api/admin/users/{id}` | Admin |
+| `PUT` | `/api/admin/users/{id}` | Admin |
+| `DELETE` | `/api/admin/users/{id}` | Admin |
+| `POST` | `/api/admin/courses` | Admin |
+
+Protected endpoints require `Authorization: Bearer <accessToken>`. The password is write-only in the API model and is stored as a BCrypt hash.
+
+## Run without Docker
+
+If running the backend directly with Maven, configure a reachable PostgreSQL database in `src/main/resources/application.properties`, then run:
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
-Or run the main application class directly from your IDE.
+## Project layout
 
-## 🔐 API Endpoints
-
-| Method | Endpoint | Access |
-|---|---|---|
-| POST | `/api/users` | ADMIN only |
-| POST | `/api/auth/login` | Public login |
-
-*The endpoint list can be expanded as additional LMS functionalities are implemented.*
-
-## 🧪 API Testing
-
-Use Postman to test the endpoints.
-
-### Create User
-
-**POST** `/api/users`
-
-Example JSON request:
-
-```json
-{
-    "fullName": "John Doe",
-    "email": "john@example.com",
-    "password": "password123",
-    "role": "USER"
-}
+```text
+src/main/java/com/project/LMS/
+├── config/       # Security and startup configuration
+├── controller/   # REST endpoints
+├── model/        # JPA entities and roles
+├── repository/   # Spring Data repositories
+├── security/     # JWT handling and request filter
+└── services/     # Business logic
+src/main/resources/application.properties
+compose.yaml
+Dockerfile
 ```
-
-Only an authenticated administrator should be able to perform this operation.
-
-## 🔒 Security Considerations
-
-- Passwords are stored using BCrypt hashing.
-- User creation is restricted to administrators.
-- Protected endpoints require authentication.
-- Role-based authorization prevents unauthorized access.
-
-## 📌 Project Status
-
-**Currently in Development**
-
-The project is being developed incrementally, with a focus on backend development, authentication, authorization, and secure user management.
-
-## 👨‍💻 Author
-
-**Aarogya Thapa**
-
-BICT Student | Backend Development Learner
-
-- Java
-- Spring Boot
-- PostgreSQL
-- REST API Development
-
----
-
-*Learning Management System – Building secure and structured backend applications with Spring Boot.*
