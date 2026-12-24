@@ -1,36 +1,36 @@
+  services:
 
-services:
-  postgres:
-    image: postgres:16
-    container_name: lms-postgres
-    environment:
-      POSTGRES_DB: studentdb
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: 123456789
-    ports:
-      - "5433:5432"
-    volumes:
-      - lms-postgres-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d studentdb"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    restart: unless-stopped
+    app:
+      build: .
+      container_name: lms-backend
+      ports:
+        - "8084:8084"
+      environment:
+        SPRING_DATASOURCE_URL: jdbc:postgresql://database:5432/studentdb
+        SPRING_DATASOURCE_USERNAME: postgres
+        SPRING_DATASOURCE_PASSWORD: "123456789"
+      depends_on:
+        database:
+          condition: service_healthy
+      restart: unless-stopped
 
-  lms:
-    build: .
-    container_name: lms-app
-    ports:
-      - "8084:8084"
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/studentdb
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: postgres
-    depends_on:
-      postgres:
-        condition: service_healthy
-    restart: unless-stopped
+    database:
+      image: postgres:16
+      container_name: lms-database
+      environment:
+        POSTGRES_DB: studentdb
+        POSTGRES_USER: postgres
+        POSTGRES_PASSWORD: "123456789"
+      ports:
+        - "5433:5432"
+      volumes:
+        - postgres_data:/var/lib/postgresql/data
+      healthcheck:
+        test: ["CMD-SHELL", "pg_isready -U postgres -d studentdb"]
+        interval: 5s
+        timeout: 5s
+        retries: 10
+      restart: unless-stopped
 
-volumes:
-  lms-postgres-data:
+  volumes:
+    postgres_data:
