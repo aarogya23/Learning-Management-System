@@ -1,6 +1,7 @@
 package com.project.LMS;
 
 import com.project.LMS.controller.ChatWebSocketController;
+import com.project.LMS.dto.ChatAttachmentResponse;
 import com.project.LMS.dto.ChatMessageRequest;
 import com.project.LMS.model.ChatMessage;
 import com.project.LMS.model.Course;
@@ -11,13 +12,16 @@ import com.project.LMS.repository.CourseRepository;
 import com.project.LMS.repository.UserRepository;
 import com.project.LMS.security.JwtUtil;
 import com.project.LMS.security.WebSocketAuthInterceptor;
+import com.project.LMS.services.ChatAttachmentService;
 import com.project.LMS.services.ChatService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -29,6 +33,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -221,5 +226,67 @@ class ChatAndWebSocketTests {
         chatWebSocketController.sendToRole(roleReq, () -> "admin@lms.com");
 
         verify(messagingTemplate).convertAndSend("/topic/role.STUDENT", roleMsg);
+    }
+
+    @Test
+    void attachmentServiceStoresImageVideoAndFileUnder10MB(@TempDir Path tempDir) {
+        ChatAttachmentService attachmentService = new ChatAttachmentService(tempDir.toString());
+
+        MockMultipartFile image = new MockMultipartFile(
+                "file", "diagram.png", "image/png", new byte[]{1, 2, 3, 4});
+        ChatAttachmentResponse imgRes = attachmentService.store(image);
+        assertEquals("IMAGE", imgRes.getAttachmentType());
+        assertEquals("diagram.png", imgRes.getAttachmentName());
+        assertTrue(imgRes.getAttachmentUrl().startsWith("/api/chat/attachments/"));
+
+        MockMultipartFile video = new MockMultipartFile(
+                "file", "lecture.mp4", "video/mp4", new byte[]{5, 6, 7});
+        ChatAttachmentResponse vidRes = attachmentService.store(video);
+        assertEquals("VIDEO", vidRes.getAttachmentType());
+
+        MockMultipartFile pdf = new MockMultipartFile(
+                "file", "notes.pdf", "application/pdf", new byte[]{8, 9});
+        ChatAttachmentResponse pdfRes = attachmentService.store(pdf);
+        assertEquals("FILE", pdfRes.getAttachmentType());
+
+        String storedName = imgRes.getAttachmentUrl().substring("/api/chat/attachments/".length());
+        assertTrue(attachmentService.loadAsResource(storedName).exists());
+    }
+
+    @Test
+    void attachmentServiceRejectsOversizedAndDangerousFiles(@TempDir Path tempDir) {
+        ChatAttachmentService attachmentService = new ChatAttachmentService(tempDir.toString());
+
+        byte[] over10Mb = new byte[(int) ChatAttachmentService.MAX_FILE_SIZE_BYTES + 1];
+        MockMultipartFile hugeFile = new MockMultipartFile(
+                "file", "big-video.mp4", "video/mp4", over10Mb);
+        assertThrows(IllegalArgumentException.class, () -> attachmentService.store(hugeFile));
+
+        MockMultipartFile exeFile = new MockMultipartFile(
+                "file", "malware.exe", "application/octet-stream", new byte[]{1, 2});
+        assertThrows(IllegalArgumentException.class, () -> attachmentService.store(exeFile));
+
+        assertThrows(IllegalArgumentException.class, () -> attachmentService.loadAsResource("../secret.txt"));
+    }
+
+    @Test
+    void directMessageSupportsAttachmentWithoutText() {
+        when(userRepository.findByEmail("teacher@lms.com")).thenReturn(Optional.of(teacher));
+        when(userRepository.findByEmail("student@lms.com")).thenReturn(Optional.of(student));
+        when(chatMessageRepository.save(any(ChatMessage.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ChatAttachmentResponse attachment = new ChatAttachmentResponse(
+                "/api/chat/attachments/abc.mp4",
+                "demo.mp4",
+                "VIDEO",
+                "video/mp4",
+                2048L
+        );
+
+        ChatMessage saved = chatService.sendDirectMessage("teacher@lms.com", "student@lms.com", null, attachment);
+        assertEquals("", saved.getContent());
+        assertEquals("/api/chat/attachments/abc.mp4", saved.getAttachmentUrl());
+        assertEquals("VIDEO", saved.getAttachmentType());
+        assertEquals(2048L, saved.getAttachmentSize());
     }
 }

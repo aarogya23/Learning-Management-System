@@ -38,8 +38,18 @@ public class ChatMessage {
     @Column(nullable = false)
     private String channel;
 
-    @Column(nullable = false, columnDefinition = "TEXT")
+    @Column(columnDefinition = "TEXT")
     private String content;
+
+    private String attachmentUrl;
+
+    private String attachmentName;
+
+    private String attachmentType;
+
+    private String attachmentContentType;
+
+    private Long attachmentSize;
 
     private LocalDateTime createdAt;
 

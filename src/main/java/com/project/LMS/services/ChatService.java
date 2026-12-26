@@ -1,5 +1,6 @@
 package com.project.LMS.services;
 
+import com.project.LMS.dto.ChatAttachmentResponse;
 import com.project.LMS.dto.ChatContactDto;
 import com.project.LMS.model.ChatMessage;
 import com.project.LMS.model.Course;
@@ -27,7 +28,16 @@ public class ChatService {
     private CourseRepository courseRepository;
 
     public ChatMessage sendDirectMessage(String senderEmail, String recipientEmail, String content) {
-        validateContent(content);
+        return sendDirectMessage(senderEmail, recipientEmail, content, null);
+    }
+
+    public ChatMessage sendDirectMessage(
+            String senderEmail,
+            String recipientEmail,
+            String content,
+            ChatAttachmentResponse attachment
+    ) {
+        validateMessagePayload(content, attachment);
         if (recipientEmail == null || recipientEmail.isBlank()) {
             throw new IllegalArgumentException("Recipient email is required");
         }
@@ -35,37 +45,60 @@ public class ChatService {
         User recipient = userRepository.findByEmail(recipientEmail.trim())
                 .orElseThrow(() -> new RuntimeException("Recipient not found"));
 
-        ChatMessage message = buildBaseMessage(sender, "DIRECT", content);
+        ChatMessage message = buildBaseMessage(sender, "DIRECT", content, attachment);
         message.setRecipientEmail(recipient.getEmail());
         return chatMessageRepository.save(message);
     }
 
     public ChatMessage sendBroadcast(String senderEmail, String content) {
-        validateContent(content);
+        return sendBroadcast(senderEmail, content, null);
+    }
+
+    public ChatMessage sendBroadcast(String senderEmail, String content, ChatAttachmentResponse attachment) {
+        validateMessagePayload(content, attachment);
         User sender = getUserByEmail(senderEmail);
         if (sender.getRole() == Role.STUDENT) {
             throw new SecurityException("Only admins and teachers can send global broadcasts");
         }
 
-        ChatMessage message = buildBaseMessage(sender, "BROADCAST", content);
+        ChatMessage message = buildBaseMessage(sender, "BROADCAST", content, attachment);
         return chatMessageRepository.save(message);
     }
 
     public ChatMessage sendRoleMessage(String senderEmail, Role targetRole, String content) {
-        validateContent(content);
+        return sendRoleMessage(senderEmail, targetRole, content, null);
+    }
+
+    public ChatMessage sendRoleMessage(
+            String senderEmail,
+            Role targetRole,
+            String content,
+            ChatAttachmentResponse attachment
+    ) {
+        validateMessagePayload(content, attachment);
         if (targetRole == null) {
             throw new IllegalArgumentException("Target role is required");
         }
         User sender = getUserByEmail(senderEmail);
 
-        ChatMessage message = buildBaseMessage(sender, "ROLE_" + targetRole.name(), content);
+        ChatMessage message = buildBaseMessage(sender, "ROLE_" + targetRole.name(), content, attachment);
         message.setTargetRole(targetRole);
         return chatMessageRepository.save(message);
     }
 
     @Transactional
     public ChatMessage sendCourseMessage(String senderEmail, Long courseId, String content) {
-        validateContent(content);
+        return sendCourseMessage(senderEmail, courseId, content, null);
+    }
+
+    @Transactional
+    public ChatMessage sendCourseMessage(
+            String senderEmail,
+            Long courseId,
+            String content,
+            ChatAttachmentResponse attachment
+    ) {
+        validateMessagePayload(content, attachment);
         User sender = getUserByEmail(senderEmail);
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new RuntimeException("Course not found"));
@@ -74,7 +107,7 @@ public class ChatService {
             throw new SecurityException("You are not authorized to message in this course");
         }
 
-        ChatMessage message = buildBaseMessage(sender, "COURSE", content);
+        ChatMessage message = buildBaseMessage(sender, "COURSE", content, attachment);
         message.setCourseId(courseId);
         return chatMessageRepository.save(message);
     }
@@ -128,19 +161,35 @@ public class ChatService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
     }
 
-    private void validateContent(String content) {
-        if (content == null || content.isBlank()) {
-            throw new IllegalArgumentException("Message content cannot be empty");
+    private void validateMessagePayload(String content, ChatAttachmentResponse attachment) {
+        boolean hasText = content != null && !content.isBlank();
+        boolean hasAttachment = attachment != null
+                && attachment.getAttachmentUrl() != null
+                && !attachment.getAttachmentUrl().isBlank();
+        if (!hasText && !hasAttachment) {
+            throw new IllegalArgumentException("Message content or attachment is required");
         }
     }
 
-    private ChatMessage buildBaseMessage(User sender, String channel, String content) {
+    private ChatMessage buildBaseMessage(
+            User sender,
+            String channel,
+            String content,
+            ChatAttachmentResponse attachment
+    ) {
         ChatMessage message = new ChatMessage();
         message.setSenderEmail(sender.getEmail());
         message.setSenderName(sender.getFullName());
         message.setSenderRole(sender.getRole());
         message.setChannel(channel);
-        message.setContent(content.trim());
+        message.setContent(content != null ? content.trim() : "");
+        if (attachment != null) {
+            message.setAttachmentUrl(attachment.getAttachmentUrl());
+            message.setAttachmentName(attachment.getAttachmentName());
+            message.setAttachmentType(attachment.getAttachmentType());
+            message.setAttachmentContentType(attachment.getAttachmentContentType());
+            message.setAttachmentSize(attachment.getAttachmentSize());
+        }
         return message;
     }
 
