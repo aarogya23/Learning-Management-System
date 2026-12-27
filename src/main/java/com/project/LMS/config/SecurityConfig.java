@@ -35,7 +35,12 @@ public class SecurityConfig {
                         .authenticationEntryPoint((req, res, e) -> {
                             res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                             res.setContentType("application/json");
-                            res.getWriter().write("{\"error\":\"Invalid, expired, or missing accessToken\"}");
+                            res.getWriter().write("{\"code\":401,\"status\":\"Unauthorized\",\"error\":\"Invalid, expired, or missing accessToken\"}");
+                        })
+                        .accessDeniedHandler((req, res, e) -> {
+                            res.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                            res.setContentType("application/json");
+                            res.getWriter().write("{\"code\":403,\"status\":\"Forbidden\",\"error\":\"Access denied\"}");
                         })
                 )
                 .httpBasic(basic -> basic.disable())

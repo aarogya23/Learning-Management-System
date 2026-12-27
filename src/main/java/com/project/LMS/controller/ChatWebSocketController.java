@@ -83,7 +83,13 @@ public class ChatWebSocketController {
 
     @MessageExceptionHandler({IllegalArgumentException.class, SecurityException.class, RuntimeException.class})
     @SendToUser("/queue/errors")
-    public Map<String, String> handleException(Exception ex) {
-        return Map.of("error", ex.getMessage() != null ? ex.getMessage() : "WebSocket error");
+    public Map<String, Object> handleException(Exception ex) {
+        int code = (ex instanceof SecurityException) ? 403 : 400;
+        String status = (ex instanceof SecurityException) ? "Forbidden" : "Bad Request";
+        return Map.of(
+                "code", code,
+                "status", status,
+                "error", ex.getMessage() != null ? ex.getMessage() : "WebSocket error"
+        );
     }
 }
