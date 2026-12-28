@@ -8,8 +8,11 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
+/**
+ * Represents an LMS user account (Admin, Teacher, or Student).
+ */
 @Entity
-@Table(name = "users")
+@Table(name = "app_user")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -32,13 +35,5 @@ public class User {
     @Column(nullable = false, columnDefinition = "varchar(255) default 'STUDENT'")
     private Role role = Role.STUDENT;
 
-    private LocalDateTime createdAt;
-
-    @PrePersist
-    public void onCreate() {
-        createdAt = LocalDateTime.now();
-        if (role == null) {
-            role = Role.STUDENT;
-        }
-    }
+    private LocalDateTime createdAt = LocalDateTime.now();
 }

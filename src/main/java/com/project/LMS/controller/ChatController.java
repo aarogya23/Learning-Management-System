@@ -18,6 +18,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Map;
 
+/**
+ * REST endpoints for chat contacts, message history, and multipart file/image/video (<10MB) uploads.
+ */
 @RestController
 @RequestMapping("/api/chat")
 public class ChatController {

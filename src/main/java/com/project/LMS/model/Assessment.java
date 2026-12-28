@@ -7,8 +7,11 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
+/**
+ * Represents a formative assessment assigned to a course.
+ */
 @Entity
-@Table(name = "assessments")
+@Table(name = "assessment")
 @Getter
 @Setter
 @NoArgsConstructor

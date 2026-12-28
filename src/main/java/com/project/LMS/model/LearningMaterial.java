@@ -7,8 +7,11 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
+/**
+ * Represents a learning resource uploaded by a teacher for a course.
+ */
 @Entity
-@Table(name = "learning_materials")
+@Table(name = "learning_material")
 @Getter
 @Setter
 @NoArgsConstructor

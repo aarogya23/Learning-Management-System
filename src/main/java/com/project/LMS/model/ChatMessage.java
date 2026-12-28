@@ -7,8 +7,12 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
+/**
+ * Represents a persisted chat message (direct, broadcast, role-based, or course-scoped)
+ * with optional file, image, or video attachment metadata.
+ */
 @Entity
-@Table(name = "chat_messages")
+@Table(name = "chat_message")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -51,10 +55,5 @@ public class ChatMessage {
 
     private Long attachmentSize;
 
-    private LocalDateTime createdAt;
-
-    @PrePersist
-    public void onCreate() {
-        createdAt = LocalDateTime.now();
-    }
+    private LocalDateTime createdAt = LocalDateTime.now();
 }

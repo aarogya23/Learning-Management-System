@@ -7,8 +7,11 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
+/**
+ * Represents a student's submission and grading record for an assessment.
+ */
 @Entity
-@Table(name = "submissions")
+@Table(name = "submission")
 @Getter
 @Setter
 @NoArgsConstructor

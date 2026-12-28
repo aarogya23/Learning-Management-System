@@ -15,6 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/**
+ * Business logic and authorization checks for direct, broadcast, role-based, and course-scoped
+ * chat messages and contact lookup.
+ */
 @Service
 public class ChatService {
 

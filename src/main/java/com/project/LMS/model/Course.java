@@ -9,8 +9,11 @@ import lombok.Setter;
 import java.util.HashSet;
 import java.util.Set;
 
+/**
+ * Represents a course taught by a teacher and enrolled in by students.
+ */
 @Entity
-@Table(name = "courses")
+@Table(name = "course")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -32,7 +35,7 @@ public class Course {
     @JsonIgnore
     @ManyToMany
     @JoinTable(
-            name = "course_enrollments",
+            name = "course_enrollment",
             joinColumns = @JoinColumn(name = "course_id"),
             inverseJoinColumns = @JoinColumn(name = "student_id")
     )

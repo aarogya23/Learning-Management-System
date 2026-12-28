@@ -20,6 +20,10 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * Handles validation, disk storage, and retrieval of chat attachments (files, images, videos)
+ * up to 10MB while blocking unsafe executable extensions and path traversal.
+ */
 @Service
 public class ChatAttachmentService {
 

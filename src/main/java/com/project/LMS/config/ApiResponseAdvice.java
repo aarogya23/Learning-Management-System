@@ -18,6 +18,10 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 import java.util.Map;
 import java.util.NoSuchElementException;
 
+/**
+ * Wraps REST controller JSON responses in {@link ApiResponse} and maps unhandled exceptions
+ * to consistent HTTP status codes (400, 403, 404, 500, 501).
+ */
 @RestControllerAdvice
 public class ApiResponseAdvice implements ResponseBodyAdvice<Object> {
 

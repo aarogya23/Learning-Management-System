@@ -16,6 +16,9 @@ import org.springframework.stereotype.Controller;
 import java.security.Principal;
 import java.util.Map;
 
+/**
+ * STOMP WebSocket controller routing real-time messages between Admin, Teacher, and Student users.
+ */
 @Controller
 public class ChatWebSocketController {
 

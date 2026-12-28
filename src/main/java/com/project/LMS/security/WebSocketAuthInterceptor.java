@@ -15,6 +15,10 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
+/**
+ * Authenticates STOMP CONNECT frames using JWT access tokens and enforces role and course
+ * membership checks on STOMP SUBSCRIBE frames.
+ */
 @Component
 public class WebSocketAuthInterceptor implements ChannelInterceptor {
 
