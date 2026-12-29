@@ -27,6 +27,15 @@ public class CreateUserRequest {
     /** Alias for subjectIds when clients send courseIds. */
     private List<Long> courseIds;
 
+    /** Degree ID to enroll a student into during user creation. */
+    private Long degreeId;
+
+    /** Student's starting/current academic year (e.g. 1, 2, 3, 4). */
+    private Integer academicYear;
+
+    /** Student's starting/current semester or trimester number. */
+    private Integer currentTerm;
+
     public List<Long> resolveSubjectIds() {
         if (subjectIds != null && !subjectIds.isEmpty()) {
             return subjectIds;

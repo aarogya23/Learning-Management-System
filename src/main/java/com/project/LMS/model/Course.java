@@ -28,6 +28,12 @@ public class Course {
 
     private String subjectCode;
 
+    /** Academic year (e.g. 1, 2, 3, 4) within the degree. */
+    private Integer academicYear;
+
+    /** Term number (semester or trimester index, e.g. 1..8 or 1..12). */
+    private Integer termNumber;
+
     private Integer semester;
 
     private String description;

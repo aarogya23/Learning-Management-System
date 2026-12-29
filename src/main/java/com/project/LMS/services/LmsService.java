@@ -64,6 +64,64 @@ public class LmsService {
         return courseRepository.findByDegreeId(degreeId);
     }
 
+    /**
+     * Assigns or updates a student's degree, academic year, and current semester/trimester.
+     */
+    public User updateStudentAcademicProgress(Long studentId, Long degreeId, Integer academicYear, Integer currentTerm) {
+        User student = userRepository.findById(studentId)
+                .orElseThrow(() -> new RuntimeException("Student not found"));
+        if (student.getRole() != Role.STUDENT) {
+            throw new IllegalArgumentException("Academic year/term can only be updated for a STUDENT");
+        }
+
+        Degree degree = degreeId != null ? getDegreeById(degreeId) : student.getDegree();
+        validateAcademicProgress(degree, academicYear, currentTerm);
+
+        if (degreeId != null) {
+            student.setDegree(degree);
+        }
+        if (academicYear != null) {
+            student.setAcademicYear(academicYear);
+        }
+        if (currentTerm != null) {
+            student.setCurrentTerm(currentTerm);
+        }
+        return userRepository.save(student);
+    }
+
+    public List<Course> getCoursesForStudentDegree(String studentEmail, Integer academicYear, Integer termNumber) {
+        User student = getUserByEmail(studentEmail);
+        if (student.getDegree() == null) {
+            throw new RuntimeException("Student is not assigned to any degree yet");
+        }
+        if (academicYear != null && termNumber != null) {
+            return courseRepository.findByDegreeIdAndAcademicYearAndTermNumber(
+                    student.getDegree().getId(), academicYear, termNumber);
+        }
+        return courseRepository.findByDegreeId(student.getDegree().getId());
+    }
+
+    private void validateAcademicProgress(Degree degree, Integer academicYear, Integer currentTerm) {
+        if (academicYear != null && academicYear < 1) {
+            throw new IllegalArgumentException("Academic year must be at least 1");
+        }
+        if (currentTerm != null && currentTerm < 1) {
+            throw new IllegalArgumentException("Current semester/trimester must be at least 1");
+        }
+        if (degree != null) {
+            if (academicYear != null && degree.getDurationYears() != null
+                    && academicYear > degree.getDurationYears()) {
+                throw new IllegalArgumentException(
+                        "Academic year cannot exceed degree duration (" + degree.getDurationYears() + " years)");
+            }
+            if (currentTerm != null && degree.getTotalTerms() != null
+                    && currentTerm > degree.getTotalTerms()) {
+                throw new IllegalArgumentException(
+                        "Current term cannot exceed total terms (" + degree.getTotalTerms() + ")");
+            }
+        }
+    }
+
     // --- Courses / Subjects ---
     public Course createCourse(Course course, Long teacherId) {
         return createCourse(course, teacherId, null);
@@ -81,6 +139,11 @@ public class LmsService {
         if (teacherId != null) {
             User teacher = getValidatedTeacher(teacherId);
             course.setTeacher(teacher);
+        }
+        if (course.getTermNumber() == null && course.getSemester() != null) {
+            course.setTermNumber(course.getSemester());
+        } else if (course.getSemester() == null && course.getTermNumber() != null) {
+            course.setSemester(course.getTermNumber());
         }
         return courseRepository.save(course);
     }
@@ -159,6 +222,11 @@ public class LmsService {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new RuntimeException("Course not found"));
         User student = getUserByEmail(studentEmail);
+
+        if (student.getDegree() != null && course.getDegree() != null
+                && !student.getDegree().getId().equals(course.getDegree().getId())) {
+            throw new SecurityException("This subject belongs to a different degree than your enrolled degree");
+        }
 
         course.getStudents().add(student);
         return courseRepository.save(course);

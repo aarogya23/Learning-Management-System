@@ -37,6 +37,20 @@ public class Degree {
     /** Faculty or stream such as IT, Science, or Management. */
     private String faculty;
 
+    /** Optional department or specialization name. */
+    private String department;
+
+    /** Academic term system: SEMESTER, TRIMESTER, or YEARLY. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, columnDefinition = "varchar(50) default 'SEMESTER'")
+    private AcademicTermType academicTermType = AcademicTermType.SEMESTER;
+
+    /** Total program duration in years (e.g. 3 or 4). */
+    private Integer durationYears;
+
+    /** Total number of semesters or trimesters in the degree (e.g. 8 semesters or 12 trimesters). */
+    private Integer totalTerms;
+
     private String description;
 
     @JsonIgnore

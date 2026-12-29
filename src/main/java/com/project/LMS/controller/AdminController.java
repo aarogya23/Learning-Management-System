@@ -30,16 +30,16 @@ public class AdminController {
     @PostMapping("/teachers")
     public ResponseEntity<?> createTeacher(@RequestBody CreateUserRequest request) {
         try {
-            return ResponseEntity.ok(createUserWithOptionalSubjects(request, Role.TEACHER));
+            return ResponseEntity.ok(createUserWithDetails(request, Role.TEACHER));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }
 
     @PostMapping("/students")
-    public ResponseEntity<?> createStudent(@RequestBody User user) {
+    public ResponseEntity<?> createStudent(@RequestBody CreateUserRequest request) {
         try {
-            return ResponseEntity.ok(authService.createCredential(user, Role.STUDENT));
+            return ResponseEntity.ok(createUserWithDetails(request, Role.STUDENT));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
@@ -49,16 +49,20 @@ public class AdminController {
     public ResponseEntity<?> createUser(@RequestBody CreateUserRequest request) {
         try {
             Role targetRole = request.getRole() != null ? request.getRole() : Role.STUDENT;
-            return ResponseEntity.ok(createUserWithOptionalSubjects(request, targetRole));
+            return ResponseEntity.ok(createUserWithDetails(request, targetRole));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }
 
-    private Map<String, Object> createUserWithOptionalSubjects(CreateUserRequest request, Role targetRole) {
+    private Map<String, Object> createUserWithDetails(CreateUserRequest request, Role targetRole) {
         List<Long> subjectIds = request.resolveSubjectIds();
         if (subjectIds != null && !subjectIds.isEmpty() && targetRole != Role.TEACHER) {
             throw new IllegalArgumentException("Subjects can only be assigned when creating a TEACHER");
+        }
+        if ((request.getDegreeId() != null || request.getAcademicYear() != null || request.getCurrentTerm() != null)
+                && targetRole != Role.STUDENT) {
+            throw new IllegalArgumentException("Degree, year, and semester/trimester can only be set for a STUDENT");
         }
 
         User user = new User();
@@ -68,6 +72,17 @@ public class AdminController {
         user.setRole(targetRole);
 
         User created = authService.createCredential(user, targetRole);
+        if (targetRole == Role.STUDENT && (request.getDegreeId() != null
+                || request.getAcademicYear() != null
+                || request.getCurrentTerm() != null)) {
+            created = lmsService.updateStudentAcademicProgress(
+                    created.getId(),
+                    request.getDegreeId(),
+                    request.getAcademicYear(),
+                    request.getCurrentTerm()
+            );
+        }
+
         List<Course> assignedSubjects = (subjectIds != null && !subjectIds.isEmpty())
                 ? lmsService.assignTeacherToCourses(created.getId(), subjectIds)
                 : List.of();
@@ -158,6 +173,21 @@ public class AdminController {
     ) {
         try {
             return ResponseEntity.ok(lmsService.assignTeacherToCourse(courseId, teacherId));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/students/{studentId}/academic")
+    public ResponseEntity<?> updateStudentAcademic(
+            @PathVariable Long studentId,
+            @RequestBody Map<String, Object> body
+    ) {
+        try {
+            Long degreeId = body.get("degreeId") != null ? ((Number) body.get("degreeId")).longValue() : null;
+            Integer academicYear = body.get("academicYear") != null ? ((Number) body.get("academicYear")).intValue() : null;
+            Integer currentTerm = body.get("currentTerm") != null ? ((Number) body.get("currentTerm")).intValue() : null;
+            return ResponseEntity.ok(lmsService.updateStudentAcademicProgress(studentId, degreeId, academicYear, currentTerm));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }

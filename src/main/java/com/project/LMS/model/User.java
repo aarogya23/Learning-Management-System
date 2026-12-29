@@ -35,5 +35,16 @@ public class User {
     @Column(nullable = false, columnDefinition = "varchar(255) default 'STUDENT'")
     private Role role = Role.STUDENT;
 
+    /** Degree program the student is enrolled in (applicable for STUDENT users). */
+    @ManyToOne
+    @JoinColumn(name = "degree_id")
+    private Degree degree;
+
+    /** Current academic year (e.g. 1, 2, 3, 4) for a student. */
+    private Integer academicYear;
+
+    /** Current semester or trimester number for a student. */
+    private Integer currentTerm;
+
     private LocalDateTime createdAt = LocalDateTime.now();
 }

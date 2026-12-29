@@ -2,6 +2,7 @@ package com.project.LMS;
 
 import com.project.LMS.controller.AdminController;
 import com.project.LMS.dto.CreateUserRequest;
+import com.project.LMS.model.AcademicTermType;
 import com.project.LMS.model.Course;
 import com.project.LMS.model.Degree;
 import com.project.LMS.model.Role;
@@ -127,5 +128,60 @@ class DegreeAndTeacherAssignmentTests {
         ResponseEntity<?> response = adminController.createUser(request);
         assertEquals(400, response.getStatusCode().value());
         verifyNoInteractions(authService);
+    }
+
+    @Test
+    void updatesStudentDegreeYearAndSemesterOrTrimesterWithValidation() {
+        Degree trimesterDegree = new Degree();
+        trimesterDegree.setId(2L);
+        trimesterDegree.setName("Bachelor of Business Administration");
+        trimesterDegree.setCode("BBA");
+        trimesterDegree.setAcademicTermType(AcademicTermType.TRIMESTER);
+        trimesterDegree.setDurationYears(3);
+        trimesterDegree.setTotalTerms(9);
+
+        User student = new User();
+        student.setId(20L);
+        student.setEmail("bba.student@lms.com");
+        student.setRole(Role.STUDENT);
+
+        when(userRepository.findById(20L)).thenReturn(Optional.of(student));
+        when(degreeRepository.findById(2L)).thenReturn(Optional.of(trimesterDegree));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        User updated = lmsService.updateStudentAcademicProgress(20L, 2L, 2, 5);
+        assertEquals(trimesterDegree, updated.getDegree());
+        assertEquals(2, updated.getAcademicYear());
+        assertEquals(5, updated.getCurrentTerm());
+        assertEquals(AcademicTermType.TRIMESTER, updated.getDegree().getAcademicTermType());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> lmsService.updateStudentAcademicProgress(20L, 2L, 4, 5));
+        assertThrows(IllegalArgumentException.class,
+                () -> lmsService.updateStudentAcademicProgress(20L, 2L, 2, 10));
+    }
+
+    @Test
+    void preventsStudentFromEnrollingInCourseOfDifferentDegree() {
+        Degree bit = new Degree();
+        bit.setId(1L);
+        Degree bsc = new Degree();
+        bsc.setId(2L);
+
+        User student = new User();
+        student.setEmail("bit.student@lms.com");
+        student.setRole(Role.STUDENT);
+        student.setDegree(bit);
+
+        Course bscCourse = new Course();
+        bscCourse.setId(50L);
+        bscCourse.setTitle("Organic Chemistry");
+        bscCourse.setDegree(bsc);
+
+        when(courseRepository.findById(50L)).thenReturn(Optional.of(bscCourse));
+        when(userRepository.findByEmail("bit.student@lms.com")).thenReturn(Optional.of(student));
+
+        assertThrows(SecurityException.class,
+                () -> lmsService.selectCourse(50L, "bit.student@lms.com"));
     }
 }
