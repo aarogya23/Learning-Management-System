@@ -26,7 +26,15 @@ public class Course {
     @Column(nullable = false)
     private String title;
 
+    private String subjectCode;
+
+    private Integer semester;
+
     private String description;
+
+    @ManyToOne
+    @JoinColumn(name = "degree_id")
+    private Degree degree;
 
     @ManyToOne
     @JoinColumn(name = "teacher_id")

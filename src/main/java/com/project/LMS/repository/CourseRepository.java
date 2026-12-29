@@ -8,4 +8,5 @@ import java.util.List;
 public interface CourseRepository extends JpaRepository<Course, Long> {
     List<Course> findByStudentsId(Long studentId);
     List<Course> findByTeacherId(Long teacherId);
+    List<Course> findByDegreeId(Long degreeId);
 }

@@ -4,14 +4,22 @@ import com.project.LMS.model.*;
 import com.project.LMS.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/**
+ * Core LMS service managing degrees, courses/subjects, teacher assignments,
+ * learning materials, assessments, and student submissions.
+ */
 @Service
 public class LmsService {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private DegreeRepository degreeRepository;
 
     @Autowired
     private CourseRepository courseRepository;
@@ -30,17 +38,81 @@ public class LmsService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
     }
 
-    // --- Courses ---
+    // --- Degrees ---
+    public Degree createDegree(Degree degree) {
+        if (degree.getName() == null || degree.getName().isBlank()) {
+            throw new IllegalArgumentException("Degree name is required");
+        }
+        if (degree.getCode() != null && !degree.getCode().isBlank()
+                && degreeRepository.existsByCodeIgnoreCase(degree.getCode().trim())) {
+            throw new RuntimeException("Degree code already exists");
+        }
+        return degreeRepository.save(degree);
+    }
+
+    public List<Degree> getAllDegrees() {
+        return degreeRepository.findAll();
+    }
+
+    public Degree getDegreeById(Long degreeId) {
+        return degreeRepository.findById(degreeId)
+                .orElseThrow(() -> new RuntimeException("Degree not found"));
+    }
+
+    public List<Course> getCoursesByDegree(Long degreeId) {
+        getDegreeById(degreeId);
+        return courseRepository.findByDegreeId(degreeId);
+    }
+
+    // --- Courses / Subjects ---
     public Course createCourse(Course course, Long teacherId) {
+        return createCourse(course, teacherId, null);
+    }
+
+    public Course createCourse(Course course, Long teacherId, Long degreeId) {
+        if (degreeId != null) {
+            Degree degree = getDegreeById(degreeId);
+            course.setDegree(degree);
+        } else if (course.getDegree() != null && course.getDegree().getId() != null) {
+            Degree degree = getDegreeById(course.getDegree().getId());
+            course.setDegree(degree);
+        }
+
         if (teacherId != null) {
-            User teacher = userRepository.findById(teacherId)
-                    .orElseThrow(() -> new RuntimeException("Teacher not found"));
-            if (teacher.getRole() != Role.TEACHER) {
-                throw new RuntimeException("Assigned user must have TEACHER role");
-            }
+            User teacher = getValidatedTeacher(teacherId);
             course.setTeacher(teacher);
         }
         return courseRepository.save(course);
+    }
+
+    public Course assignTeacherToCourse(Long courseId, Long teacherId) {
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new RuntimeException("Course not found"));
+        User teacher = getValidatedTeacher(teacherId);
+        course.setTeacher(teacher);
+        return courseRepository.save(course);
+    }
+
+    @Transactional
+    public List<Course> assignTeacherToCourses(Long teacherId, List<Long> courseIds) {
+        User teacher = getValidatedTeacher(teacherId);
+        List<Course> courses = courseRepository.findAllById(courseIds);
+        if (courses.size() != courseIds.stream().distinct().count()) {
+            throw new RuntimeException("One or more subject/course IDs were not found");
+        }
+        for (Course course : courses) {
+            course.setTeacher(teacher);
+        }
+        return courseRepository.saveAll(courses);
+    }
+
+    private User getValidatedTeacher(Long teacherId) {
+        User teacher = userRepository.findById(teacherId)
+                .orElseThrow(() -> new RuntimeException("Teacher not found"));
+        if (teacher.getRole() != Role.TEACHER) {
+            throw new RuntimeException("Assigned user must have TEACHER role");
+        }
+        return teacher;
     }
 
     public List<Course> getAllCourses() {
